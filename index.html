@@ -60,8 +60,8 @@
         <div class="field full"><label for="reflection">Reflection / learning</label><textarea class="textarea" id="reflection" maxlength="3000" placeholder="What did you learn? What would you improve next time?"></textarea></div>
         <div class="field full"><label for="applicationText">Application-ready description (optional)</label><textarea class="textarea" id="applicationText" maxlength="2000" placeholder="A concise English description for an application or resume."></textarea></div>
         <div class="field full"><label for="link">Evidence / project link</label><input class="input" id="link" type="url" placeholder="https://…"></div>
-        <div class="field full"><label for="photoFiles">Photos (multiple allowed)</label><input class="input" id="photoFiles" type="file" accept="image/*" multiple><div class="small-help">Images are uploaded to cloud storage and shown publicly with this activity. Only upload images you have permission to share; avoid private documents or other people's personal information.</div><div id="existingPhotos" class="photo-list"></div></div>
-        <div class="field full"><label for="documentFiles">Reports / documents (multiple allowed)</label><input class="input" id="documentFiles" type="file" accept=".pdf,.doc,.docx,.ppt,.pptx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.presentationml.presentation" multiple><div class="small-help">PDF, DOC, DOCX, PPT, and PPTX files. Maximum 20 MB per file. Uploaded documents will be publicly viewable with this activity.</div><div id="existingDocuments" class="document-list"></div></div>
+        <div class="field full"><label for="photoFiles">Photos (multiple allowed)</label><input class="input" id="photoFiles" type="file" accept="image/*" multiple><div class="small-help">Maximum 50 MB per photo. Images are uploaded to cloud storage and shown publicly with this activity. Only upload images you have permission to share; avoid private documents or other people's personal information.</div><div id="existingPhotos" class="photo-list"></div></div>
+        <div class="field full"><label for="documentFiles">Reports / documents (multiple allowed)</label><input class="input" id="documentFiles" type="file" accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.csv,.tsv,.txt,.rtf,.hwp,.hwpx,.odt,.ods,.odp,.zip,.png,.jpg,.jpeg,.gif,.webp,.heic,.heif,.mp4,.mov,.webm,.mp3,.wav,.m4a" multiple><div class="small-help">PDF, Word, PowerPoint, Excel, CSV, TXT, RTF, HWP/HWPX, OpenDocument, ZIP, images, audio and video. Maximum 20 MB per file. Uploaded documents will be publicly viewable with this activity.</div><div id="existingDocuments" class="document-list"></div></div>
       </div>
       <div class="modal-actions"><button class="btn danger hidden" id="deleteButton" type="button">Delete activity</button><div style="display:flex;gap:8px;margin-left:auto"><button class="btn" id="cancelEditor" type="button">Cancel</button><button class="btn primary" id="saveButton" type="submit">Save and publish</button></div></div>
       <p class="small-help">All saved activities are public. There is no draft/private mode in this version.</p>
@@ -153,7 +153,7 @@ async function uploadPhotos(activityId, files) {
   const added=[];
   for(const file of files){
     if(!file.type.startsWith('image/'))continue;
-    if(file.size>8*1024*1024) throw new Error(`${file.name} is larger than 8 MB. Please resize it and try again.`);
+    if(file.size>50*1024*1024) throw new Error(`${file.name} is larger than 50 MB. Please resize it and try again.`);
     const safeName=file.name.normalize('NFKD').replace(/[^a-zA-Z0-9._-]/g,'-').slice(-80)||'photo';
     const path=`${state.session.user.id}/${activityId}/${crypto.randomUUID()}-${safeName}`;
     const {error}=await state.supabase.storage.from(BUCKET).upload(path,file,{cacheControl:'3600',upsert:false,contentType:file.type});
@@ -165,14 +165,14 @@ async function uploadPhotos(activityId, files) {
 }
 async function uploadDocuments(activityId, files) {
   const added=[];
-  const allowedExt=new Set(['pdf','doc','docx','ppt','pptx']);
+  const documentTypes={"pdf":"application/pdf","doc":"application/msword","docx":"application/vnd.openxmlformats-officedocument.wordprocessingml.document","ppt":"application/vnd.ms-powerpoint","pptx":"application/vnd.openxmlformats-officedocument.presentationml.presentation","xls":"application/vnd.ms-excel","xlsx":"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet","csv":"text/csv","tsv":"text/tab-separated-values","txt":"text/plain","rtf":"application/rtf","hwp":"application/x-hwp","hwpx":"application/hwp+zip","odt":"application/vnd.oasis.opendocument.text","ods":"application/vnd.oasis.opendocument.spreadsheet","odp":"application/vnd.oasis.opendocument.presentation","zip":"application/zip","png":"image/png","jpg":"image/jpeg","jpeg":"image/jpeg","gif":"image/gif","webp":"image/webp","heic":"image/heic","heif":"image/heif","mp4":"video/mp4","mov":"video/quicktime","webm":"video/webm","mp3":"audio/mpeg","wav":"audio/wav","m4a":"audio/mp4"};
   for(const file of files){
     const ext=(file.name.split('.').pop()||'').toLowerCase();
-    if(!allowedExt.has(ext)) throw new Error(`${file.name}: only PDF, DOC, DOCX, PPT, and PPTX files are supported.`);
+    if(!Object.hasOwn(documentTypes,ext)) throw new Error(`${file.name}: unsupported attachment type.`);
     if(file.size>20*1024*1024) throw new Error(`${file.name} is larger than 20 MB. Please reduce the file size and try again.`);
     const safeName=file.name.normalize('NFKD').replace(/[^a-zA-Z0-9._-]/g,'-').slice(-100)||`document.${ext}`;
     const path=`${state.session.user.id}/${activityId}/${crypto.randomUUID()}-${safeName}`;
-    const contentType=file.type||'application/octet-stream';
+    const contentType=documentTypes[ext];
     const {error}=await state.supabase.storage.from(DOCUMENT_BUCKET).upload(path,file,{cacheControl:'3600',upsert:false,contentType});
     if(error)throw error;
     const {data}=state.supabase.storage.from(DOCUMENT_BUCKET).getPublicUrl(path);
